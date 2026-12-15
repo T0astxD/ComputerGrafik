@@ -2,7 +2,7 @@ CXX      = g++
 CXXFLAGS = -std=c++17 -Wall -Wextra -O2 -I. -Iglad/include
 LDFLAGS  = -lglfw -lGL -ldl
 TARGET   = main
-SRCS     = main.cpp glad/src/glad.c
+SRCS     = main.cpp shader.cpp mesh.cpp glad/src/glad.c
 
 all: $(TARGET)
 

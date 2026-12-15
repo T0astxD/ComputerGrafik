@@ -4,16 +4,26 @@
 #include <iostream>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp> 
+#include <glm/gtc/type_ptr.hpp>
+#include "shader.h"
+#include "mesh.h"
 
 //Vertex Shader
 const char* vertexShaderSource = R"(
 #version 330 core
 layout (location = 0) in vec3 aPos;
-uniform mat4 P;
-uniform mat4 V;
+layout (location = 1) in vec3 aNormal;
+uniform mat4 model;
+uniform mat4 view;
+uniform mat4 projection;
+
+out vec3 FragPos;
+out vec3 Normal;
+
 void main() {
-    gl_Position = P * V * vec4(aPos, 1.0f);
+    gl_Position = projection * view * model * vec4(aPos, 1.0f);
+    FragPos = vec3(model * vec4(aPos, 1.0f));
+    Normal = mat3(transpose(inverse(model))) * aNormal;  
 }
 )";
 
@@ -21,11 +31,39 @@ void main() {
 const char* fragmentShaderSource = R"(
 #version 330 core
 out vec4 FragColor;
+in vec3 FragPos;
+in vec3 Normal;
+
+uniform vec3 objectColor;
+uniform vec3 lightColor;
+uniform vec3 lightPos;
+uniform vec3 viewPos;
+
+vec3 goochModel(vec3 cSurface) {
+    //according to p. 106, n = cSurface
+    
+    vec3 cCool = vec3(0.0f, 0.0f, 0.55f) + 0.25f * cSurface;
+    vec3 cWarm = vec3(0.3f, 0.3f, 0.0f) + 0.25f * cSurface;
+    vec3 cHighlight = vec3(1.0f, 1.0f, 1.0f);
+
+    vec3 surfaceNormal = normalize(Normal);
+    vec3 lightDir = normalize(lightPos - FragPos);
+    vec3 viewVector = normalize(viewPos - FragPos);
+
+    float t = (dot(surfaceNormal, lightDir) + 1.0f) / 2.0f;
+    vec3 r = 2.0f * dot(surfaceNormal, lightDir) * surfaceNormal - lightDir;
+    float s = clamp(100.0f * dot(r, viewVector) - 97.0f, 0.0f, 1.0f);
+
+    vec3 cShaded = s * cHighlight + (1.0f - s) * (t * cWarm + (1.0f - t) * cCool);
+    return cShaded;
+}
+
 void main() {
-    FragColor = vec4(1.0f, 0.5f, 0.2f, 1.0f);
+    FragColor = vec4(goochModel(objectColor), 1.0f);
 }
 )";
 
+//A1
 glm::mat4 perspective_projection(float l, float r, float b, float t, float n, float f) {
     float eq_1 = ((2 * n) / (r - l));
     float eq_2 = ((r + l) / (r - l));
@@ -78,8 +116,32 @@ glm::mat4 view_transformation(glm::vec3 camera,
     return view_matrix;
 }
 
+//A2
+
+float clamp(float input, int min, int max) {
+    if (input < min) {
+        return 0;
+    } else if (input > max) {
+        return 1;
+    } else {
+        return input;
+    }
+}
+
 int main(void) {
 
+    //Colors
+    glm::vec3 lightColor(1.0f, 1.0f, 1.0f); //white, change name
+    glm::vec3 triangleColor(1.0f, 0.5f, 0.31f);
+    /*glm::vec3 result = lightColor * triangleColor;*/
+
+    glm::vec3 lightPos = glm::vec3(1.5f, 1.0f, 1.0f);
+    glm::mat4 model = glm::mat4(1.0f);
+    glm::mat4 lightModel = glm::mat4(1.0f);
+    lightModel = glm::translate(lightModel, lightPos);
+    lightModel = glm::scale(lightModel, glm::vec3(0.2f));
+
+    //Camera
     glm::vec3 cameraPos = glm::vec3(1.0f, 1.0f, 3.0f);
     glm::vec3 cameraTarget = glm::vec3(0.0f, 0.0f, 0.0f);
     glm::vec3 cameraUp = glm::vec3(0.0f, 1.0f, 0.0f);
@@ -129,16 +191,24 @@ int main(void) {
     glShaderSource(vertexShader, 1, &vertexShaderSource, NULL);
     glCompileShader(vertexShader);
 
+    //float cube[] = {
+    //    -0.5f, -0.5f, -0.5f,
+    //    0.5f, -0.5f, -0.5f,
+    //    0.5f, -0.5f,  0.5f,
+    //    -0.5f, -0.5f,  0.5f,
+    //    -0.5f,  0.5f,  0.5f,
+    //    -0.5f,  0.5f, -0.5f,
+    //    0.5f,  0.5f, -0.5f,
+    //    0.5f,  0.5f,  0.5f
+    //};
 
-    float vertices[] = {
-        -0.5f, -0.5f, -0.5f,
-        0.5f, -0.5f, -0.5f,
-        0.5f, -0.5f,  0.5f,
-        -0.5f, -0.5f,  0.5f,
-        -0.5f,  0.5f,  0.5f,
-        -0.5f,  0.5f, -0.5f,
-        0.5f,  0.5f, -0.5f,
-        0.5f,  0.5f,  0.5f
+    float triangle[] = {
+        -0.5f, -0.5f, -0.5f,  0.0f,  0.0f, -1.0f,
+         0.5f, -0.5f, -0.5f,  0.0f,  0.0f, -1.0f,
+         0.5f,  0.5f, -0.5f,  0.0f,  0.0f, -1.0f,
+         0.5f,  0.5f, -0.5f,  0.0f,  0.0f, -1.0f,
+        -0.5f,  0.5f, -0.5f,  0.0f,  0.0f, -1.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f,  0.0f, -1.0f
     };
 
     unsigned int indices[] = {
@@ -150,25 +220,36 @@ int main(void) {
         1, 2, 7,  7, 6, 1    // right  (x = +0.5)
     };
 
-    //VAO
+    //unsigned int objects[2]
     unsigned int VAO;
-    glGenVertexArrays(1, &VAO);
-    glBindVertexArray(VAO);
-
-    //VBO
+    unsigned lightVAO;
     unsigned int VBO;
+    //unsigned int EBO;
+
+    glGenVertexArrays(1, &VAO);
+    glGenVertexArrays(1, &lightVAO);
     glGenBuffers(1, &VBO);
+    //glGenBuffers(1, &EBO);
+
+    glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
-
-    //EBO
-    unsigned int EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(triangle), triangle, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
+    //glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    //glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+
+    glBindVertexArray(lightVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(triangle), triangle, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(0);
+    //glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    //glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
 
     //program init
     unsigned int program = glCreateProgram();
@@ -178,8 +259,10 @@ int main(void) {
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 
-    int Ploc = glGetUniformLocation(program, "P");
-    int Vloc = glGetUniformLocation(program, "V");
+    int Ploc = glGetUniformLocation(program, "projection");
+    int Vloc = glGetUniformLocation(program, "view");
+    int Mloc = glGetUniformLocation(program, "model");
+
 
     //view frustum parameters
     float l = -1.0f;
@@ -200,7 +283,9 @@ int main(void) {
     glm::mat4* P = &P_sym;
 
     glEnable(GL_DEPTH_TEST);
-    glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+
+    Shader myShader("glsl/shader.vs", "glsl/shader.fs");
 
     //Loop
     while (!glfwWindowShouldClose(window)) {
@@ -210,15 +295,42 @@ int main(void) {
         if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) P = &P_asym;
         if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS) P = &P_fov;
 
+        //myShader.use();
+        //myShader.setVec3("viewPos", cameraPos);
+        //myShader.setVec3("lightPos", lightPos);
+
         glClearColor(0.0f, 0.0f, 0.0f, 0.0f); //black
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glDepthFunc(GL_LESS);
 
         glUseProgram(program);
+        glUniform3fv(glGetUniformLocation(program, "lightPos"), 1,
+                                        glm::value_ptr(lightPos));
+        glUniform3fv(glGetUniformLocation(program, "viewPos"), 1,
+                                        glm::value_ptr(cameraPos));
+
+
+        glUniform3fv(glGetUniformLocation(program, "objectColor"), 1, 
+                                        glm::value_ptr(triangleColor)); //change these...
+        glUniform3fv(glGetUniformLocation(program, "lightColor"), 1, 
+                                        glm::value_ptr(lightColor)); //change these...
         glUniformMatrix4fv(Ploc, 1, GL_FALSE, glm::value_ptr(*P));
         glUniformMatrix4fv(Vloc, 1, GL_FALSE, glm::value_ptr(view));
+
+        //lightingShader.setVec3("lightPos", lightPos);
+
+        //myShader.setVec3("viewPos", cameraPos);
+
+        glUniformMatrix4fv(Mloc, 1, GL_FALSE, glm::value_ptr(model));
         glBindVertexArray(VAO);
-        glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+
+
+
+        glUniformMatrix4fv(Mloc, 1, GL_FALSE, glm::value_ptr(lightModel));
+        glBindVertexArray(lightVAO);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        
         
         glfwSwapBuffers(window);
         glfwPollEvents();
