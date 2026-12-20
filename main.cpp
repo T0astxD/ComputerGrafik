@@ -38,6 +38,7 @@ uniform vec3 objectColor;
 uniform vec3 lightColor;
 uniform vec3 lightPos;
 uniform vec3 viewPos;
+uniform bool isDrawingEdges;
 
 vec3 goochModel(vec3 cSurface) {
     //according to p. 106, n = cSurface
@@ -59,6 +60,11 @@ vec3 goochModel(vec3 cSurface) {
 }
 
 void main() {
+    if (isDrawingEdges) {
+        FragColor = vec4(0.1f, 1.0f, 0.1f, 1.0f);
+        return;
+    }
+
     FragColor = vec4(goochModel(objectColor), 1.0f);
 }
 )";
@@ -130,10 +136,10 @@ float clamp(float input, int min, int max) {
 
 int main(void) {
 
+
     //Colors
     glm::vec3 lightColor(1.0f, 1.0f, 1.0f); //white, change name
     glm::vec3 triangleColor(1.0f, 0.5f, 0.31f);
-    /*glm::vec3 result = lightColor * triangleColor;*/
 
     glm::vec3 lightPos = glm::vec3(1.5f, 1.0f, 1.0f);
     glm::mat4 model = glm::mat4(1.0f);
@@ -191,53 +197,69 @@ int main(void) {
     glShaderSource(vertexShader, 1, &vertexShaderSource, NULL);
     glCompileShader(vertexShader);
 
-    //float cube[] = {
-    //    -0.5f, -0.5f, -0.5f,
-    //    0.5f, -0.5f, -0.5f,
-    //    0.5f, -0.5f,  0.5f,
-    //    -0.5f, -0.5f,  0.5f,
-    //    -0.5f,  0.5f,  0.5f,
-    //    -0.5f,  0.5f, -0.5f,
-    //    0.5f,  0.5f, -0.5f,
-    //    0.5f,  0.5f,  0.5f
-    //};
-
     float triangle[] = {
-        -0.5f, -0.5f, -0.5f,  0.0f,  0.0f, -1.0f,
-         0.5f, -0.5f, -0.5f,  0.0f,  0.0f, -1.0f,
-         0.5f,  0.5f, -0.5f,  0.0f,  0.0f, -1.0f,
-         0.5f,  0.5f, -0.5f,  0.0f,  0.0f, -1.0f,
-        -0.5f,  0.5f, -0.5f,  0.0f,  0.0f, -1.0f,
-        -0.5f, -0.5f, -0.5f,  0.0f,  0.0f, -1.0f
+        -0.5f, -0.5f,  0.0f,  0.0f,  0.0f, 1.0f,
+         0.5f, -0.5f, -0.0f,  0.0f,  0.0f, 1.0f,
+         0.0f,  0.5f, -0.0f,  0.0f,  0.0f, 1.0f,
     };
 
-    unsigned int indices[] = {
-        0, 1, 2,  2, 3, 0,   // bottom (y = -0.5)
-        5, 6, 7,  7, 4, 5,   // top    (y = +0.5)
-        0, 1, 6,  6, 5, 0,   // back   (z = -0.5)
-        3, 2, 7,  7, 4, 3,   // front  (z = +0.5)
-        0, 3, 4,  4, 5, 0,   // left   (x = -0.5)
-        1, 2, 7,  7, 6, 1    // right  (x = +0.5)
+    std::vector<glm::vec3> positions = {
+        //Front Triangle
+        glm::vec3(-0.5f, -0.5f,  0.0f),
+        glm::vec3(0.5f, -0.5f, -0.0f),
+        glm::vec3(0.0f,  0.5f, -0.0f),
+        //Back Triangle
+        glm::vec3(-0.3f, -0.4f,  -0.5f),
+        glm::vec3(0.7f, -0.4f, -0.5f),
+        glm::vec3(0.2f,  0.6f, -0.5f)
     };
 
-    //unsigned int objects[2]
+    std::vector<glm::vec3> normals = {
+        //Front Triangle
+        glm::vec3(0.0f,  0.0f, 1.0f),
+        glm::vec3(0.0f,  0.0f, 1.0f),
+        glm::vec3(0.0f,  0.0f, 1.0f),
+        //Back Triangle
+        glm::vec3(0.0f,  0.0f, 1.0f),
+        glm::vec3(0.0f,  0.0f, 1.0f),
+        glm::vec3(0.0f,  0.0f, 1.0f)
+    };
+
+    std::vector<glm::vec2> texCoords{
+        //Front Triangle
+        glm::vec2(0.0f, 0.0f), // lower-left corner 
+        glm::vec2(1.0f, 0.0f), // lower-right corner
+        glm::vec2(0.5f, 1.0f),  // top-center corner
+        //Back Triangle
+        glm::vec2(0.0f, 0.0f), // lower-left corner 
+        glm::vec2(1.0f, 0.0f), // lower-right corner
+        glm::vec2(0.5f, 1.0f)  // top-center corner
+    };
+
+    std::vector<Vertex> vertices;
+    for (int i = 0; i < 6; i++) {
+        vertices.push_back({ positions[i], normals[i], texCoords[i] });
+    }
+
+    std::vector<unsigned int> indices = { 0, 1, 2, 3, 4, 5 };
+
+    std::vector<Texture> textures;
+
+    Mesh myMesh(vertices, indices, textures);
+
     unsigned int VAO;
     unsigned lightVAO;
     unsigned int VBO;
-    //unsigned int EBO;
 
     glGenVertexArrays(1, &VAO);
     glGenVertexArrays(1, &lightVAO);
     glGenBuffers(1, &VBO);
-    //glGenBuffers(1, &EBO);
 
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(triangle), triangle, GL_STATIC_DRAW);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
-    //glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    //glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
 
@@ -246,8 +268,6 @@ int main(void) {
     glBufferData(GL_ARRAY_BUFFER, sizeof(triangle), triangle, GL_STATIC_DRAW);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
-    //glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    //glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
 
@@ -259,31 +279,27 @@ int main(void) {
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 
-    int Ploc = glGetUniformLocation(program, "projection");
-    int Vloc = glGetUniformLocation(program, "view");
-    int Mloc = glGetUniformLocation(program, "model");
-
+    int projectionLocation = glGetUniformLocation(program, "projection");
+    int viewLocation = glGetUniformLocation(program, "view");
+    int modelLocation = glGetUniformLocation(program, "model");
 
     //view frustum parameters
-    float l = -1.0f;
-    float r = 1.0f;
     float b = -0.75f;
     float t = 0.75f;
     float n = 1.0f;
     float f = 10.0f;
-
-    glm::mat4 P_sym = perspective_projection(l, r, b, t, n, f);
-    glm::mat4 P_asym = perspective_projection(l + 0.5f, r + 0.5f, b + 0.2f, t + 0.2f, n, f); 
     
     //w = t - b and d = n, as defined in RTR4, p. 97-98
     float phi = 2.0f * std::atan((t - b) / (2.0f * n));
     float aspect_ratio = 4.0f / 3.0f;
-    glm::mat4 P_fov = fov_projection(phi, aspect_ratio, n, f);
-    
-    glm::mat4* P = &P_sym;
+    glm::mat4 fovProjection = fov_projection(phi, aspect_ratio, n, f);
 
     glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    glPolygonOffset(1.0f, 1.0f);
+    bool offset = true;
 
     Shader myShader("glsl/shader.vs", "glsl/shader.fs");
 
@@ -291,46 +307,46 @@ int main(void) {
     while (!glfwWindowShouldClose(window)) {
 
         //Input
-        if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS) P = &P_sym;
-        if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) P = &P_asym;
-        if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS) P = &P_fov;
+        if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS && !offset) {
+            offset = true;
+            glEnable(GL_POLYGON_OFFSET_FILL);
+            glfwSetWindowTitle(window, "POLYGON OFFSET ON");
+        }
+        if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS && offset) {
+            offset = false;
+            glDisable(GL_POLYGON_OFFSET_FILL);
+            glfwSetWindowTitle(window, "POLYGON OFFSET OFF");
+        }
 
-        //myShader.use();
-        //myShader.setVec3("viewPos", cameraPos);
-        //myShader.setVec3("lightPos", lightPos);
-
-        glClearColor(0.0f, 0.0f, 0.0f, 0.0f); //black
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f); //black
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glDepthFunc(GL_LESS);
+
+        myShader.use();
+        myShader.setVec3("viewPos", cameraPos);
+        myShader.setVec3("lightPos", lightPos);
+        myShader.setVec3("objectColor", triangleColor);
+        myShader.setVec3("lightColor", lightColor);
+        myShader.setMat4("projection", fovProjection);
+        myShader.setMat4("view", view);
+        myShader.setMat4("model", model);
+
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        myShader.setBool("isDrawingEdges", false);
+        myMesh.Draw(myShader);
+
+        glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+        myShader.setBool("isDrawingEdges", true);
+        myMesh.Draw(myShader);
+
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
         glUseProgram(program);
-        glUniform3fv(glGetUniformLocation(program, "lightPos"), 1,
-                                        glm::value_ptr(lightPos));
-        glUniform3fv(glGetUniformLocation(program, "viewPos"), 1,
-                                        glm::value_ptr(cameraPos));
 
-
-        glUniform3fv(glGetUniformLocation(program, "objectColor"), 1, 
-                                        glm::value_ptr(triangleColor)); //change these...
-        glUniform3fv(glGetUniformLocation(program, "lightColor"), 1, 
-                                        glm::value_ptr(lightColor)); //change these...
-        glUniformMatrix4fv(Ploc, 1, GL_FALSE, glm::value_ptr(*P));
-        glUniformMatrix4fv(Vloc, 1, GL_FALSE, glm::value_ptr(view));
-
-        //lightingShader.setVec3("lightPos", lightPos);
-
-        //myShader.setVec3("viewPos", cameraPos);
-
-        glUniformMatrix4fv(Mloc, 1, GL_FALSE, glm::value_ptr(model));
-        glBindVertexArray(VAO);
-        glDrawArrays(GL_TRIANGLES, 0, 6);
-
-
-
-        glUniformMatrix4fv(Mloc, 1, GL_FALSE, glm::value_ptr(lightModel));
+        glUniformMatrix4fv(projectionLocation, 1, GL_FALSE, glm::value_ptr(fovProjection));
+        glUniformMatrix4fv(viewLocation, 1, GL_FALSE, glm::value_ptr(view));
+        glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(lightModel));
         glBindVertexArray(lightVAO);
-        glDrawArrays(GL_TRIANGLES, 0, 6);
-        
+        glDrawArrays(GL_TRIANGLES, 0, 3);
         
         glfwSwapBuffers(window);
         glfwPollEvents();
