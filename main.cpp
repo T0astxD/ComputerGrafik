@@ -70,23 +70,6 @@ void main() {
 )";
 
 //A1
-glm::mat4 perspective_projection(float l, float r, float b, float t, float n, float f) {
-    float eq_1 = ((2 * n) / (r - l));
-    float eq_2 = ((r + l) / (r - l));
-    float eq_3 = ((2 * n) / (t - b));
-    float eq_4 = ((t + b) / (t - b));
-    float eq_5 = - ((f + n) / (f - n));
-    float eq_6 = - ((2 * f * n) / (f - n));
-
-    glm::mat4 perspective_matrix = glm::transpose(glm::mat4(
-        eq_1, 0, eq_2, 0,
-        0, eq_3, eq_4, 0,
-        0, 0, eq_5, eq_6,
-        0, 0, -1, 0
-    ));
-    return perspective_matrix;
-}
-
 glm::mat4 fov_projection(float phi, float aspect_ratio, float n, float f) {
     //phi is in radians
     float c = (1.0f / (std::tan(phi / 2.0f)));
@@ -122,26 +105,14 @@ glm::mat4 view_transformation(glm::vec3 camera,
     return view_matrix;
 }
 
-//A2
-
-float clamp(float input, int min, int max) {
-    if (input < min) {
-        return 0;
-    } else if (input > max) {
-        return 1;
-    } else {
-        return input;
-    }
-}
-
 int main(void) {
 
-
     //Colors
-    glm::vec3 lightColor(1.0f, 1.0f, 1.0f); //white, change name
+    glm::vec3 lightColor(1.0f, 1.0f, 1.0f); //white
     glm::vec3 triangleColor(1.0f, 0.5f, 0.31f);
 
-    glm::vec3 lightPos = glm::vec3(1.5f, 1.0f, 1.0f);
+    //Light
+    glm::vec3 lightPos = glm::vec3(-1.0f, -0.5f, 3.0f);
     glm::mat4 model = glm::mat4(1.0f);
     glm::mat4 lightModel = glm::mat4(1.0f);
     lightModel = glm::translate(lightModel, lightPos);
@@ -242,15 +213,13 @@ int main(void) {
     }
 
     std::vector<unsigned int> indices = { 0, 1, 2, 3, 4, 5 };
-
     std::vector<Texture> textures;
-
     Mesh myMesh(vertices, indices, textures);
 
     unsigned int VAO;
     unsigned lightVAO;
     unsigned int VBO;
-
+    
     glGenVertexArrays(1, &VAO);
     glGenVertexArrays(1, &lightVAO);
     glGenBuffers(1, &VBO);
